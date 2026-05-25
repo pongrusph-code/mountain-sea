@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏔️ Mountain & Sea — 3D World</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Sarabun:wght@300;400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    overflow: hidden;
+    background: #0a0e1a;
+    font-family: 'Sarabun', sans-serif;
+    cursor: none;
+  }
+
+  #canvas-container { position: fixed; inset: 0; }
+
+  /* Custom Cursor */
+  #cursor {
+    position: fixed;
+    width: 12px; height: 12px;
+    background: rgba(120, 220, 255, 0.9);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 20px rgba(120,220,255,0.6), 0 0 40px rgba(120,220,255,0.3);
+    transition: transform 0.1s ease, width 0.2s, height 0.2s;
+  }
+  #cursor-ring {
+    position: fixed;
+    width: 36px; height: 36px;
+    border: 1px solid rgba(120, 220, 255, 0.4);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9998;
+    transform: translate(-50%, -50%);
+    transition: transform 0.15s ease;
+  }
+
+  /* HUD Overlay */
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* Top bar */
+  #top-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 20px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    background: linear-gradient(to bottom, rgba(5,8,20,0.85) 0%, transparent 100%);
+  }
+
+  .title-group h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 22px;
+    letter-spacing: 0.12em;
+    color: #e8f4ff;
+    text-shadow: 0 0 30px rgba(100,200,255,0.5);
+  }
+  .title-group p {
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: rgba(160,210,255,0.6);
+    margin-top: 4px;
+    text-transform: uppercase;
+  }
+
+  .status-group {
+    text-align: right;
+    pointer-events: none;
+  }
+  .status-group .coord {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: rgba(100,200,255,0.5);
+    font-family: monospace;
+    line-height: 1.8;
+  }
+
+  /* Controls hint */
+  #controls-hint {
+    position: absolute;
+    bottom: 28px;
+    left: 32px;
+    display: flex;
+    gap: 20px;
+    align-items: center;
+  }
+  .key-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: rgba(160,210,255,0.55);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+  .key {
+    background: rgba(100,180,255,0.1);
+    border: 1px solid rgba(100,180,255,0.3);
+    border-radius: 4px;
+    padding: 3px 7px;
+    font-size: 10px;
+    color: rgba(180,220,255,0.8);
+    font-family: monospace;
+  }
+
+  /* Time of day indicator */
+  #time-indicator {
+    position: absolute;
+    bottom: 28px;
+    right: 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .time-btn {
+    pointer-events: all;
+    cursor: none;
+    background: rgba(10,20,40,0.7);
+    border: 1px solid rgba(100,180,255,0.3);
+    border-radius: 20px;
+    padding: 6px 16px;
+    color: rgba(180,220,255,0.8);
+    font-size: 11px;
+    font-family: 'Sarabun', sans-serif;
+    letter-spacing: 0.1em;
+    transition: all 0.3s;
+  }
+  .time-btn:hover, .time-btn.active {
+    background: rgba(80,160,255,0.2);
+    border-color: rgba(100,180,255,0.7);
+    color: #c8e8ff;
+    box-shadow: 0 0 15px rgba(80,160,255,0.2);
+  }
+
+  /* Upload Panel */
+  #upload-panel {
+    position: fixed;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 200;
+    pointer-events: all;
+  }
+
+  #panel-toggle {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(10,20,50,0.9);
+    border: 1px solid rgba(100,180,255,0.4);
+    border-right: none;
+    border-radius: 12px 0 0 12px;
+    padding: 14px 10px;
+    cursor: none;
+    writing-mode: vertical-rl;
+    color: rgba(180,220,255,0.8);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    font-family: 'Sarabun', sans-serif;
+    transition: all 0.3s;
+    backdrop-filter: blur(10px);
+  }
+  #panel-toggle:hover {
+    background: rgba(40,80,160,0.6);
+    color: #c8e8ff;
+  }
+
+  #panel-content {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%) translateX(100%);
+    width: 280px;
+    background: rgba(5,12,30,0.92);
+    border: 1px solid rgba(100,180,255,0.3);
+    border-right: none;
+    border-radius: 16px 0 0 16px;
+    padding: 24px;
+    backdrop-filter: blur(20px);
+    transition: transform 0.4s cubic-bezier(0.23,1,0.32,1);
+    box-shadow: -10px 0 40px rgba(0,0,0,0.5);
+  }
+  #panel-content.open {
+    transform: translateY(-50%) translateX(0);
+  }
+
+  #panel-content h2 {
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    letter-spacing: 0.15em;
+    color: #c8e8ff;
+    margin-bottom: 6px;
+  }
+  #panel-content p.sub {
+    font-size: 11px;
+    color: rgba(160,210,255,0.5);
+    margin-bottom: 20px;
+    letter-spacing: 0.05em;
+    line-height: 1.6;
+  }
+
+  .upload-zone {
+    border: 1px dashed rgba(100,180,255,0.4);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    cursor: none;
+    transition: all 0.3s;
+    margin-bottom: 16px;
+    background: rgba(80,140,255,0.04);
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: rgba(100,180,255,0.8);
+    background: rgba(80,140,255,0.12);
+    box-shadow: inset 0 0 20px rgba(80,160,255,0.1);
+  }
+  .upload-zone .icon { font-size: 28px; margin-bottom: 8px; }
+  .upload-zone p { font-size: 11px; color: rgba(160,210,255,0.6); line-height: 1.6; }
+  .upload-zone input { display: none; }
+
+  .frame-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .frame-list::-webkit-scrollbar { width: 4px; }
+  .frame-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 2px; }
+  .frame-list::-webkit-scrollbar-thumb { background: rgba(100,180,255,0.3); border-radius: 2px; }
+
+  .frame-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(100,180,255,0.15);
+    border-radius: 8px;
+    padding: 8px 10px;
+    transition: all 0.2s;
+    cursor: none;
+  }
+  .frame-item:hover { background: rgba(80,160,255,0.1); border-color: rgba(100,180,255,0.4); }
+  .frame-item.active { border-color: rgba(100,220,255,0.6); background: rgba(80,180,255,0.15); }
+  .frame-thumb {
+    width: 40px; height: 40px;
+    border-radius: 6px;
+    object-fit: cover;
+    border: 1px solid rgba(100,180,255,0.2);
+    flex-shrink: 0;
+  }
+  .frame-info { flex: 1; overflow: hidden; }
+  .frame-info .fname {
+    font-size: 11px;
+    color: rgba(180,220,255,0.8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .frame-info .fpos {
+    font-size: 10px;
+    color: rgba(120,180,255,0.4);
+    margin-top: 2px;
+  }
+  .frame-remove {
+    color: rgba(255,120,120,0.5);
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: all 0.2s;
+    cursor: none;
+  }
+  .frame-remove:hover { color: rgba(255,120,120,0.9); background: rgba(255,60,60,0.1); }
+
+  .panel-divider {
+    height: 1px;
+    background: rgba(100,180,255,0.15);
+    margin: 16px 0;
+  }
+
+  .place-hint {
+    font-size: 11px;
+    color: rgba(160,210,255,0.5);
+    line-height: 1.7;
+    padding: 10px;
+    background: rgba(80,160,255,0.05);
+    border-radius: 8px;
+    border: 1px solid rgba(80,160,255,0.1);
+  }
+
+  /* Loading screen */
+  #loading {
+    position: fixed;
+    inset: 0;
+    background: #05080f;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.8s ease;
+  }
+  #loading h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 28px;
+    letter-spacing: 0.2em;
+    color: #c8e8ff;
+    margin-bottom: 8px;
+  }
+  #loading p { color: rgba(160,210,255,0.5); font-size: 12px; letter-spacing: 0.2em; margin-bottom: 40px; }
+  .load-bar-wrap {
+    width: 200px;
+    height: 2px;
+    background: rgba(100,180,255,0.15);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .load-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #4a9eff, #a0d8ff);
+    border-radius: 1px;
+    animation: loadAnim 1.8s ease-out forwards;
+  }
+  @keyframes loadAnim { from { width: 0; } to { width: 100%; } }
+
+  /* Crosshair */
+  #crosshair {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 150;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  #crosshair.show { opacity: 1; }
+  .ch-h, .ch-v {
+    position: absolute;
+    background: rgba(120,220,255,0.6);
+  }
+  .ch-h { width: 16px; height: 1px; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+  .ch-v { width: 1px; height: 16px; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+
+  /* Pointer lock prompt */
+  #lock-prompt {
+    position: fixed;
+    bottom: 80px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10,20,50,0.85);
+    border: 1px solid rgba(100,180,255,0.4);
+    border-radius: 20px;
+    padding: 10px 24px;
+    color: rgba(180,220,255,0.8);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    pointer-events: none;
+    z-index: 150;
+    backdrop-filter: blur(10px);
+    animation: pulseFade 2.5s ease-in-out infinite;
+  }
+  @keyframes pulseFade { 0%,100%{opacity:0.7} 50%{opacity:1} }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <h1>🏔️ WORLD</h1>
+  <p>MOUNTAIN · SEA · SKY</p>
+  <div class="load-bar-wrap"><div class="load-bar"></div></div>
+</div>
+
+<!-- Custom cursor -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- Crosshair (pointer lock mode) -->
+<div id="crosshair">
+  <div class="ch-h"></div>
+  <div class="ch-v"></div>
+</div>
+
+<!-- Lock prompt -->
+<div id="lock-prompt">คลิกเพื่อเดินในโลก 3D · ใช้ WASD + เมาส์</div>
+
+<!-- Three.js canvas -->
+<div id="canvas-container"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="top-bar">
+    <div class="title-group">
+      <h1>MOUNTAIN · SEA</h1>
+      <p>Interactive 3D World — Low Poly Dreamscape</p>
+    </div>
+    <div class="status-group">
+      <div class="coord" id="coord-display">X: 0.00 · Y: 0.00 · Z: 0.00</div>
+    </div>
+  </div>
+
+  <div id="controls-hint">
+    <div class="key-hint"><span class="key">W A S D</span> เดิน</div>
+    <div class="key-hint"><span class="key">Mouse</span> มอง</div>
+    <div class="key-hint"><span class="key">Space</span> กระโดด</div>
+    <div class="key-hint"><span class="key">ESC</span> ออก</div>
+  </div>
+
+  <div id="time-indicator">
+    <button class="time-btn active" onclick="setTime('dawn')">🌅 รุ่งอรุณ</button>
+    <button class="time-btn" onclick="setTime('day')">☀️ กลางวัน</button>
+    <button class="time-btn" onclick="setTime('dusk')">🌆 พระอาทิตย์ตก</button>
+    <button class="time-btn" onclick="setTime('night')">🌙 กลางคืน</button>
+  </div>
+</div>
+
+<!-- Upload Panel -->
+<div id="upload-panel">
+  <div id="panel-toggle" onclick="togglePanel()">📸 อัปโหลดรูป</div>
+  <div id="panel-content">
+    <h2>GALLERY FRAMES</h2>
+    <p class="sub">วางรูปภาพของคุณบนกำแพงในโลก 3D</p>
+
+    <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div class="icon">🖼️</div>
+      <p>คลิกหรือลากรูปภาพมาวาง<br><span style="opacity:0.5">PNG, JPG, WebP</span></p>
+      <input type="file" id="file-input" accept="image/*" multiple>
+    </div>
+
+    <div class="frame-list" id="frame-list"></div>
+
+    <div class="panel-divider"></div>
+    <div class="place-hint">
+      💡 รูปภาพจะปรากฏเป็นกรอบภาพบนหินภูเขา<br>กด <strong style="color:rgba(180,220,255,0.9)">F</strong> เพื่อวางรูปที่กำลังมอง
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ==================== SETUP ====================
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 2000);
+camera.position.set(0, 4, 30);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+// ==================== CANVAS TEXTURE HELPERS ====================
+function makeGradientTexture(w, h, stops) {
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0,0,0,h);
+  stops.forEach(([t,col]) => g.addColorStop(t, col));
+  ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+  return new THREE.CanvasTexture(c);
+}
+
+function makeNoiseTexture(w, h, r,g,b, scale=0.15) {
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx = c.getContext('2d');
+  const id = ctx.createImageData(w,h);
+  for(let i=0;i<w*h;i++){
+    const n = (Math.random()*2-1)*scale;
+    const nr = Math.min(255,Math.max(0,(r+n*255)|0));
+    const ng = Math.min(255,Math.max(0,(g+n*255)|0));
+    const nb = Math.min(255,Math.max(0,(b+n*255)|0));
+    id.data[i*4]=nr; id.data[i*4+1]=ng; id.data[i*4+2]=nb; id.data[i*4+3]=255;
+  }
+  ctx.putImageData(id,0,0);
+  return new THREE.CanvasTexture(c);
+}
+
+function makeMountainTexture(w, h) {
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx = c.getContext('2d');
+  // Base rock gradient
+  const g = ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'#e8e4dc'); // snow
+  g.addColorStop(0.25,'#9ca8b0');
+  g.addColorStop(0.5,'#6b7a5e');
+  g.addColorStop(0.75,'#4a5e3a');
+  g.addColorStop(1,'#2d3a22');
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  // Noise overlay
+  for(let i=0;i<w*h*0.6;i++){
+    const x=Math.random()*w, y=Math.random()*h;
+    const a=Math.random()*0.12;
+    ctx.fillStyle=`rgba(${Math.random()>0.5?255:0},${Math.random()>0.5?255:0},${Math.random()>0.5?255:0},${a})`;
+    ctx.fillRect(x,y,2,2);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function makeSeaTexture(w, h) {
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0,0,w,h);
+  g.addColorStop(0,'#0a2a5e');
+  g.addColorStop(0.3,'#1a4a8e');
+  g.addColorStop(0.6,'#0d6ea0');
+  g.addColorStop(1,'#0a3a6e');
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  // Wave lines
+  ctx.strokeStyle='rgba(255,255,255,0.06)';
+  ctx.lineWidth=1.5;
+  for(let row=0;row<h;row+=12){
+    ctx.beginPath();
+    for(let x=0;x<w;x+=4){
+      const y=row+Math.sin(x*0.08)*4;
+      x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function makeSandTexture(w, h) {
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'#c8a86e');
+  g.addColorStop(1,'#a8864e');
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  for(let i=0;i<w*h*0.3;i++){
+    const x=Math.random()*w, y=Math.random()*h;
+    ctx.fillStyle=`rgba(255,220,150,${Math.random()*0.15})`;
+    ctx.fillRect(x,y,1,1);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function makeSkyTexture(w,h, timeOfDay) {
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx = c.getContext('2d');
+  const palettes = {
+    dawn: [['#ff7b54','#ffb347','#c77dff','#7b2d8b','#1a0533']],
+    day:  [['#87ceeb','#4da6e8','#1a5fa0','#0d3d7a']],
+    dusk: [['#ff4500','#ff8c42','#c44d58','#1a0a2e','#0a0520']],
+    night:[['#0a0e2a','#0d1a4a','#1a2a6e','#0a0e2a']]
+  };
+  const stops = {
+    dawn:  [[0,'#ff7b54'],[0.2,'#ffb347'],[0.4,'#c77dff'],[0.7,'#2a0a4a'],[1,'#050010']],
+    day:   [[0,'#87ceeb'],[0.4,'#4da6e8'],[0.7,'#1a5fa0'],[1,'#0d3d7a']],
+    dusk:  [[0,'#ff4500'],[0.2,'#ff8c42'],[0.45,'#c44d58'],[0.7,'#1a0a2e'],[1,'#050010']],
+    night: [[0,'#060a1e'],[0.3,'#0a1230'],[0.6,'#060a1e'],[1,'#02040e']]
+  }[timeOfDay||'dawn'];
+  const g = ctx.createLinearGradient(0,0,0,h);
+  stops.forEach(([t,col])=>g.addColorStop(t,col));
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  // Stars for night/dawn
+  if(timeOfDay==='night'||timeOfDay==='dawn'){
+    const count = timeOfDay==='night'?800:200;
+    for(let i=0;i<count;i++){
+      const x=Math.random()*w, y=Math.random()*h*0.7;
+      const r=Math.random()*1.5;
+      ctx.beginPath();
+      ctx.arc(x,y,r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${Math.random()*0.8+0.2})`;
+      ctx.fill();
+    }
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+// ==================== SKY (Sphere) ====================
+let skyMesh;
+function buildSky(time='dawn') {
+  if(skyMesh) { scene.remove(skyMesh); skyMesh.geometry.dispose(); skyMesh.material.map.dispose(); }
+  const geo = new THREE.SphereGeometry(800,32,16);
+  const mat = new THREE.MeshBasicMaterial({ map: makeSkyTexture(512,512,time), side: THREE.BackSide });
+  skyMesh = new THREE.Mesh(geo,mat); scene.add(skyMesh);
+}
+
+// ==================== TERRAIN (Mountain) ====================
+function buildTerrain() {
+  const geo = new THREE.PlaneGeometry(400, 400, 80, 80);
+  geo.rotateX(-Math.PI/2);
+  const pos = geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i), z=pos.getZ(i);
+    const d=Math.sqrt(x*x+z*z);
+    // Mountain range: several peaks
+    let y = 0;
+    // Central peaks
+    y += Math.exp(-((x+20)*(x+20)+(z-10)*(z-10))/800) * 60;
+    y += Math.exp(-((x-30)*(x+30)+(z+20)*(z+20))/1200) * 50;
+    y += Math.exp(-((x)*(x)+(z+50)*(z+50))/600) * 40;
+    y += Math.exp(-((x-60)*(x-60)+(z-60)*(z-60))/900) * 45;
+    y += Math.exp(-((x+70)*(x+70)+(z+60)*(z+60))/700) * 35;
+    // Rolling hills
+    y += Math.sin(x*0.06)*Math.cos(z*0.05)*8;
+    y += Math.sin(x*0.12+0.5)*3;
+    // Noise
+    y += (Math.random()-0.5)*3;
+    // Sea area: flatten toward -x
+    if(x<-60) y = Math.max(y, -2);
+    if(x<-90) y = -3+Math.sin(z*0.05)*0.5;
+    pos.setY(i, y);
+  }
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    map: makeMountainTexture(512,512),
+    roughness: 0.95, metalness: 0.0
+  });
+  const mesh = new THREE.Mesh(geo,mat);
+  mesh.receiveShadow = true; mesh.castShadow = false;
+  scene.add(mesh);
+  return mesh;
+}
+
+// ==================== SEA ====================
+function buildSea() {
+  const geo = new THREE.PlaneGeometry(300,300,40,40);
+  geo.rotateX(-Math.PI/2);
+  const pos = geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    pos.setY(i, (Math.random()-0.5)*0.3);
+  }
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    map: makeSeaTexture(256,256),
+    roughness: 0.05, metalness: 0.6,
+    transparent: true, opacity: 0.88,
+    color: 0x1a5a9a
+  });
+  const mesh = new THREE.Mesh(geo,mat);
+  mesh.position.set(-100,0.5,0);
+  scene.add(mesh);
+  return mesh;
+}
+
+// ==================== BEACH ====================
+function buildBeach() {
+  const geo = new THREE.PlaneGeometry(60,200,10,20);
+  geo.rotateX(-Math.PI/2);
+  const mat = new THREE.MeshStandardMaterial({ map:makeSandTexture(256,256), roughness:0.9 });
+  const mesh = new THREE.Mesh(geo,mat);
+  mesh.position.set(-70,0.2,0);
+  mesh.rotation.y = Math.PI*0.08;
+  scene.add(mesh);
+}
+
+// ==================== LOW-POLY TREES ====================
+function makePine(x,y,z, scale=1) {
+  const g = new THREE.Group();
+  // Trunk
+  const tGeo = new THREE.CylinderGeometry(0.12*scale,0.2*scale,1.5*scale,5);
+  const tMat = new THREE.MeshStandardMaterial({color:0x5c3a1e,roughness:1});
+  const trunk = new THREE.Mesh(tGeo,tMat); trunk.position.y=0.75*scale;
+  g.add(trunk);
+  // Foliage tiers
+  const colors=[0x2d5a27,0x3d7a35,0x1e3d18];
+  [[0,2.2,1.8],[0,3.0,1.3],[0,3.7,0.9]].forEach(([oy,py,r],i)=>{
+    const fGeo = new THREE.ConeGeometry(r*scale,1.4*scale,6);
+    const fMat = new THREE.MeshStandardMaterial({color:colors[i],roughness:0.9,flatShading:true});
+    const f = new THREE.Mesh(fGeo,fMat);
+    f.position.y=py*scale; f.castShadow=true;
+    g.add(f);
+  });
+  g.position.set(x,y,z);
+  g.rotation.y=Math.random()*Math.PI*2;
+  scene.add(g);
+  return g;
+}
+
+function makePalm(x,y,z) {
+  const g = new THREE.Group();
+  const tGeo = new THREE.CylinderGeometry(0.08,0.15,4,5);
+  const tMat = new THREE.MeshStandardMaterial({color:0x8b6914,roughness:0.9,flatShading:true});
+  const trunk = new THREE.Mesh(tGeo,tMat); trunk.position.y=2; trunk.rotation.z=0.15;
+  g.add(trunk);
+  for(let i=0;i<5;i++){
+    const a=i/5*Math.PI*2;
+    const lGeo = new THREE.ConeGeometry(0.08,2.5,4);
+    const lMat = new THREE.MeshStandardMaterial({color:0x2d6e1a,roughness:0.9,flatShading:true});
+    const leaf = new THREE.Mesh(lGeo,lMat);
+    leaf.position.set(Math.cos(a)*1.2, 4.2, Math.sin(a)*1.2);
+    leaf.rotation.z = Math.cos(a)*0.8; leaf.rotation.x = Math.sin(a)*0.8;
+    g.add(leaf);
+  }
+  g.position.set(x,y,z);
+  scene.add(g);
+  return g;
+}
+
+// ==================== ROCKS ====================
+function makeRock(x,y,z,scale=1) {
+  const geo = new THREE.DodecahedronGeometry(scale,0);
+  const pos = geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    pos.setX(i,pos.getX(i)+(Math.random()-0.5)*scale*0.3);
+    pos.setY(i,pos.getY(i)+(Math.random()-0.5)*scale*0.2);
+    pos.setZ(i,pos.getZ(i)+(Math.random()-0.5)*scale*0.3);
+  }
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({color:0x8a8a8a,roughness:0.95,flatShading:true});
+  const m = new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.rotation.set(Math.random(),Math.random(),Math.random());
+  m.castShadow=true; m.receiveShadow=true;
+  scene.add(m); return m;
+}
+
+// ==================== CLOUDS ====================
+function makeCloud(x,y,z) {
+  const g = new THREE.Group();
+  [[0,0,0,2],[2,0.5,0,1.5],[-2,0.3,0,1.5],[0.8,1,0,1.2]].forEach(([cx,cy,cz,r])=>{
+    const geo=new THREE.IcosahedronGeometry(r,0);
+    const mat=new THREE.MeshStandardMaterial({color:0xeef5ff,roughness:1,flatShading:true,transparent:true,opacity:0.85});
+    const m=new THREE.Mesh(geo,mat); m.position.set(cx,cy,cz);
+    g.add(m);
+  });
+  g.position.set(x,y,z);
+  scene.add(g); return g;
+}
+
+// ==================== PICTURE FRAMES ====================
+const frames = [];
+const uploadedImages = [];
+
+function makePictureFrame(position, rotation, imageUrl=null) {
+  const g = new THREE.Group();
+  // Frame border (low-poly wooden)
+  const borderMat = new THREE.MeshStandardMaterial({color:0x8b6914,roughness:0.8,flatShading:true});
+  [[0,0,0, 3.2,0.2,0.15, 0],[0,0,0, 0.2,2.2,0.15, 0]].forEach(()=>{});
+  // Sides
+  const bParts=[
+    [0,1.1,0,  3.2,0.2,0.12],  // top
+    [0,-1.1,0, 3.2,0.2,0.12],  // bottom
+    [-1.6,0,0, 0.2,2.2,0.12],  // left
+    [1.6,0,0,  0.2,2.2,0.12],  // right
+  ];
+  bParts.forEach(([x,y,z,w,h,d])=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),borderMat);
+    m.position.set(x,y,z); g.add(m);
+  });
+  // Canvas
+  const canvas = document.createElement('canvas'); canvas.width=512; canvas.height=384;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,512,384);
+  ctx.strokeStyle='rgba(100,180,255,0.3)'; ctx.lineWidth=2;
+  ctx.strokeRect(10,10,492,364);
+  ctx.fillStyle='rgba(100,180,255,0.15)';
+  ctx.font='40px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('📷',256,192);
+  ctx.fillStyle='rgba(160,210,255,0.4)';
+  ctx.font='14px sans-serif';
+  ctx.fillText('วางรูปภาพที่นี่',256,250);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  const imgMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.0,2.2),
+    new THREE.MeshStandardMaterial({map:tex,roughness:0.5})
+  );
+  g.add(imgMesh);
+
+  if(imageUrl) {
+    const img=new Image(); img.crossOrigin='anonymous';
+    img.onload=()=>{
+      ctx.clearRect(0,0,512,384);
+      ctx.drawImage(img,0,0,512,384);
+      tex.needsUpdate=true;
+    };
+    img.src=imageUrl;
+  }
+
+  g.position.copy(position);
+  if(rotation) g.rotation.copy(rotation);
+  scene.add(g);
+
+  const frameObj = { group:g, tex, canvas, ctx };
+  frames.push(frameObj);
+  return frameObj;
+}
+
+// Predefined frame positions on rock faces
+const framePlaces = [
+  { pos: new THREE.Vector3(10, 8, -15), rot: new THREE.Euler(0, -0.3, 0) },
+  { pos: new THREE.Vector3(-5, 6, -10), rot: new THREE.Euler(0, 0.4, 0) },
+  { pos: new THREE.Vector3(25, 5, 5), rot: new THREE.Euler(0, -1.2, 0) },
+  { pos: new THREE.Vector3(-20, 7, 15), rot: new THREE.Euler(0, 0.8, 0) },
+  { pos: new THREE.Vector3(5, 10, -30), rot: new THREE.Euler(0, 0.1, 0) },
+  { pos: new THREE.Vector3(-15, 4, -5), rot: new THREE.Euler(0, 1.1, 0) },
+];
+framePlaces.forEach(p => makePictureFrame(p.pos, p.rot));
+
+// ==================== LIGHTING ====================
+const ambientLight = new THREE.AmbientLight(0x334466, 0.6);
+scene.add(ambientLight);
+
+const sunLight = new THREE.DirectionalLight(0xffeedd, 2.0);
+sunLight.position.set(80, 100, 50);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048,2048);
+sunLight.shadow.camera.near=0.5; sunLight.shadow.camera.far=500;
+sunLight.shadow.camera.left=-150; sunLight.shadow.camera.right=150;
+sunLight.shadow.camera.top=150; sunLight.shadow.camera.bottom=-150;
+scene.add(sunLight);
+
+const fillLight = new THREE.DirectionalLight(0x4488cc, 0.5);
+fillLight.position.set(-50, 20, -50);
+scene.add(fillLight);
+
+// Fog
+scene.fog = new THREE.FogExp2(0x4a6a9a, 0.004);
+
+// ==================== BUILD WORLD ====================
+buildSky('dawn');
+const terrainMesh = buildTerrain();
+const seaMesh = buildSea();
+buildBeach();
+
+// Pine trees on slopes
+const treePos=[
+  [5,12,-5],[12,8,-2],[-3,10,5],[8,6,10],[20,4,15],[15,10,-10],
+  [3,15,-20],[30,8,-5],[25,12,10],[-10,12,-15],[0,8,20],
+  [35,6,0],[40,5,-10],[28,9,20]
+];
+treePos.forEach(([x,y,z])=>makePine(x,y,z, 0.8+Math.random()*0.8));
+
+// Palm trees near beach
+[[-60,1,-15],[-65,1,5],[-58,1,20],[-55,1,-5]].forEach(([x,y,z])=>makePalm(x,y,z));
+
+// Rocks
+[[0,2,0,2],[15,4,8,1.5],[20,3,-5,1.2],[5,3,-8,1.8],[30,5,5,1],
+ [-5,2,15,1.3],[10,2,20,0.9],[18,8,-12,1.4]].forEach(([x,y,z,s])=>makeRock(x,y,z,s));
+
+// Clouds
+[[-20,50,30],[10,55,-40],[50,48,20],[-40,52,0],[30,60,-20],
+ [-10,58,60],[60,50,-30],[0,65,10]].forEach(([x,y,z])=>makeCloud(x,y,z));
+
+// ==================== LIGHTING PRESETS ====================
+const timePresets = {
+  dawn:  { sky:'dawn',  sun:0xffeedd, sunI:1.5, amb:0x334466, ambI:0.5, fogColor:0x6a4a8a, sunPos:[80,60,50], exposure:1.1 },
+  day:   { sky:'day',   sun:0xfff5e0, sunI:2.5, amb:0x445566, ambI:0.7, fogColor:0x87ceeb, sunPos:[100,120,80],exposure:1.3 },
+  dusk:  { sky:'dusk',  sun:0xff6030, sunI:1.8, amb:0x221133, ambI:0.4, fogColor:0x4a2a3a, sunPos:[120,30,60], exposure:1.0 },
+  night: { sky:'night', sun:0x2244aa, sunI:0.3, amb:0x112233, ambI:0.2, fogColor:0x0a0e1a, sunPos:[50,80,-100],exposure:0.6 },
+};
+
+window.setTime = function(t) {
+  const p = timePresets[t];
+  buildSky(p.sky);
+  sunLight.color.set(p.sun); sunLight.intensity=p.sunI;
+  ambientLight.color.set(p.amb); ambientLight.intensity=p.ambI;
+  scene.fog.color.set(p.fogColor);
+  sunLight.position.set(...p.sunPos);
+  renderer.toneMappingExposure=p.exposure;
+  document.querySelectorAll('.time-btn').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+};
+
+// ==================== FPS CONTROLS ====================
+const keys = {};
+let isLocked = false;
+let velY = 0, onGround = false;
+const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+const PI_2 = Math.PI/2;
+
+document.addEventListener('keydown', e=>{ keys[e.code]=true; });
+document.addEventListener('keyup',   e=>{ keys[e.code]=false; });
+
+renderer.domElement.addEventListener('click', ()=>{
+  if(!isLocked) renderer.domElement.requestPointerLock();
+});
+
+document.addEventListener('pointerlockchange', ()=>{
+  isLocked = document.pointerLockElement === renderer.domElement;
+  document.getElementById('crosshair').classList.toggle('show', isLocked);
+  document.getElementById('lock-prompt').style.opacity = isLocked ? '0' : '1';
+  document.getElementById('cursor').style.opacity = isLocked ? '0' : '1';
+  document.getElementById('cursor-ring').style.opacity = isLocked ? '0' : '1';
+});
+
+document.addEventListener('mousemove', e=>{
+  if(isLocked){
+    euler.setFromQuaternion(camera.quaternion);
+    euler.y -= e.movementX*0.002;
+    euler.x -= e.movementY*0.002;
+    euler.x = Math.max(-PI_2*0.9, Math.min(PI_2*0.9, euler.x));
+    camera.quaternion.setFromEuler(euler);
+  }
+});
+
+function getTerrainY(x,z) {
+  // Approximate height from peaks
+  let y=0;
+  y+=Math.exp(-((x+20)*(x+20)+(z-10)*(z-10))/800)*60;
+  y+=Math.exp(-((x-30)*(x+30)+(z+20)*(z+20))/1200)*50;
+  y+=Math.exp(-((x)*(x)+(z+50)*(z+50))/600)*40;
+  y+=Math.exp(-((x-60)*(x-60)+(z-60)*(z-60))/900)*45;
+  y+=Math.exp(-((x+70)*(x+70)+(z+60)*(z+60))/700)*35;
+  y+=Math.sin(x*0.06)*Math.cos(z*0.05)*8;
+  y+=Math.sin(x*0.12+0.5)*3;
+  if(x<-60) y=Math.max(y,-2);
+  if(x<-90) y=-3+Math.sin(z*0.05)*0.5;
+  return y;
+}
+
+// ==================== CURSOR ====================
+const cursorEl = document.getElementById('cursor');
+const cursorRing = document.getElementById('cursor-ring');
+document.addEventListener('mousemove', e=>{
+  if(!isLocked){
+    cursorEl.style.left=e.clientX+'px'; cursorEl.style.top=e.clientY+'px';
+    setTimeout(()=>{ cursorRing.style.left=e.clientX+'px'; cursorRing.style.top=e.clientY+'px'; },50);
+  }
+});
+
+// ==================== PANEL ====================
+let panelOpen=false;
+window.togglePanel=function(){
+  panelOpen=!panelOpen;
+  document.getElementById('panel-content').classList.toggle('open',panelOpen);
+};
+
+// ==================== UPLOAD HANDLING ====================
+const fileInput = document.getElementById('file-input');
+const dropZone  = document.getElementById('drop-zone');
+const frameListEl = document.getElementById('frame-list');
+let nextFrameIdx = 0;
+
+function applyImageToFrame(idx, url, name) {
+  if(idx >= frames.length) return;
+  const f = frames[idx];
+  const img=new Image();
+  img.onload=()=>{
+    f.ctx.clearRect(0,0,512,384);
+    // Draw with nice framing
+    const aspect=img.width/img.height;
+    const canvasAspect=512/384;
+    let dw,dh,dx,dy;
+    if(aspect>canvasAspect){ dw=512; dh=512/aspect; dx=0; dy=(384-dh)/2; }
+    else { dh=384; dw=384*aspect; dy=0; dx=(512-dw)/2; }
+    f.ctx.fillStyle='#0a0a1a'; f.ctx.fillRect(0,0,512,384);
+    f.ctx.drawImage(img,dx,dy,dw,dh);
+    f.tex.needsUpdate=true;
+  };
+  img.src=url;
+}
+
+function handleFiles(files) {
+  Array.from(files).forEach(file=>{
+    const url=URL.createObjectURL(file);
+    const idx=uploadedImages.length % frames.length;
+    uploadedImages.push({url,name:file.name,frameIdx:idx});
+    applyImageToFrame(idx, url, file.name);
+    addFrameListItem(url, file.name, idx, uploadedImages.length-1);
+    nextFrameIdx=(nextFrameIdx+1)%frames.length;
+  });
+}
+
+function addFrameListItem(url, name, frameIdx, imgIdx) {
+  const item=document.createElement('div');
+  item.className='frame-item'; item.dataset.imgIdx=imgIdx;
+  item.innerHTML=`
+    <img class="frame-thumb" src="${url}">
+    <div class="frame-info">
+      <div class="fname">${name}</div>
+      <div class="fpos">กรอบ #${frameIdx+1}</div>
+    </div>
+    <span class="frame-remove" onclick="removeImage(${imgIdx})">✕</span>`;
+  item.addEventListener('click', e=>{
+    if(e.target.classList.contains('frame-remove')) return;
+    // Fly to frame
+    const f=frames[frameIdx];
+    if(f){ flyToTarget(f.group.position); }
+  });
+  frameListEl.appendChild(item);
+}
+
+window.removeImage=function(idx){
+  const info=uploadedImages[idx];
+  if(!info) return;
+  // Reset frame
+  const f=frames[info.frameIdx];
+  if(f){
+    f.ctx.clearRect(0,0,512,384);
+    f.ctx.fillStyle='#1a1a2e'; f.ctx.fillRect(0,0,512,384);
+    f.ctx.fillStyle='rgba(100,180,255,0.15)';
+    f.ctx.font='40px serif'; f.ctx.textAlign='center'; f.ctx.textBaseline='middle';
+    f.ctx.fillText('📷',256,192);
+    f.ctx.fillStyle='rgba(160,210,255,0.4)'; f.ctx.font='14px sans-serif';
+    f.ctx.fillText('วางรูปภาพที่นี่',256,250);
+    f.tex.needsUpdate=true;
+  }
+  uploadedImages[idx]=null;
+  const items=frameListEl.querySelectorAll('.frame-item');
+  items.forEach(item=>{ if(+item.dataset.imgIdx===idx) item.remove(); });
+};
+
+fileInput.addEventListener('change', e=>handleFiles(e.target.files));
+dropZone.addEventListener('dragover', e=>{ e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', ()=>dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e=>{ e.preventDefault(); dropZone.classList.remove('dragover'); handleFiles(e.dataTransfer.files); });
+
+// ==================== FLY TO ====================
+let flyTarget=null, flyActive=false;
+function flyToTarget(pos) {
+  flyTarget=pos.clone().add(new THREE.Vector3(0,2,6));
+  flyActive=true;
+}
+
+// ==================== F KEY: PLACE NEXT IMAGE ====================
+document.addEventListener('keydown', e=>{
+  if(e.code==='KeyF' && uploadedImages.length>0) {
+    // Apply to nearest frame
+    const fi=frames.reduce((best,f,i)=>{
+      const d=camera.position.distanceTo(f.group.position);
+      return d<best.d?{d,i}:best;
+    },{d:Infinity,i:0});
+    if(fi.d<30){
+      const lastImg=uploadedImages.filter(Boolean).pop();
+      if(lastImg) applyImageToFrame(fi.i, lastImg.url, lastImg.name);
+    }
+  }
+});
+
+// ==================== ANIMATE ====================
+const clock = new THREE.Clock();
+let seaWaveTime=0;
+
+// Wave sea vertices
+const seaOrigPos = seaMesh.geometry.attributes.position.array.slice();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  seaWaveTime+=dt;
+
+  // FPS movement
+  if(isLocked){
+    const speed=10*dt;
+    const dir=new THREE.Vector3();
+    camera.getWorldDirection(dir); dir.y=0; dir.normalize();
+    const right=new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0,1,0)).normalize();
+    if(keys['KeyW']||keys['ArrowUp'])    camera.position.addScaledVector(dir,  speed);
+    if(keys['KeyS']||keys['ArrowDown'])  camera.position.addScaledVector(dir, -speed*0.7);
+    if(keys['KeyA']||keys['ArrowLeft'])  camera.position.addScaledVector(right,-speed);
+    if(keys['KeyD']||keys['ArrowRight']) camera.position.addScaledVector(right, speed);
+    if(keys['Space']&&onGround){ velY=12; onGround=false; }
+    velY -= 25*dt;
+    camera.position.y += velY*dt;
+    const gy = getTerrainY(camera.position.x, camera.position.z)+2;
+    if(camera.position.y<=gy){ camera.position.y=gy; velY=0; onGround=true; }
+    camera.position.x=Math.max(-150,Math.min(180,camera.position.x));
+    camera.position.z=Math.max(-150,Math.min(150,camera.position.z));
+    document.getElementById('coord-display').textContent=
+      `X: ${camera.position.x.toFixed(1)} · Y: ${camera.position.y.toFixed(1)} · Z: ${camera.position.z.toFixed(1)}`;
+  }
+
+  // Fly to
+  if(flyActive && flyTarget){
+    camera.position.lerp(flyTarget, dt*2);
+    if(camera.position.distanceTo(flyTarget)<1) flyActive=false;
+  }
+
+  // Animate sea
+  const sPos = seaMesh.geometry.attributes.position;
+  const w=40+1, h=40+1;
+  for(let ix=0;ix<w;ix++) for(let iz=0;iz<h;iz++){
+    const i=ix*h+iz;
+    const ox=seaOrigPos[i*3], oz=seaOrigPos[i*3+2];
+    sPos.setY(i, Math.sin(ox*0.08+seaWaveTime*1.2)*0.5+Math.cos(oz*0.1+seaWaveTime*0.8)*0.3);
+  }
+  sPos.needsUpdate=true;
+  seaMesh.geometry.computeVertexNormals();
+
+  // Animate clouds
+  scene.children.forEach(c=>{
+    if(c.isGroup && c.position.y>30){
+      c.position.x+=dt*0.5;
+      if(c.position.x>200) c.position.x=-200;
+    }
+  });
+
+  // Sun movement
+  sunLight.position.x=Math.sin(seaWaveTime*0.03)*150+60;
+
+  renderer.render(scene, camera);
+}
+
+// ==================== RESIZE ====================
+window.addEventListener('resize', ()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+// ==================== HIDE LOADING ====================
+setTimeout(()=>{
+  const l=document.getElementById('loading');
+  l.style.opacity='0';
+  setTimeout(()=>l.style.display='none',800);
+},2000);
+
+animate();
+</script>
+</body>
+</html>
